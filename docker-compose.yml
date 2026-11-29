@@ -1,0 +1,116 @@
+services:
+  discovery-server:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: discovery-server-prod
+    container_name: cravedash-discovery
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8761"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  auth-service:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: auth-service-prod
+    container_name: cravedash-auth
+    ports:
+      - "8084:8084"
+    environment:
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+  restaurant-service:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: restaurant-service-prod
+    container_name: cravedash-restaurant
+    ports:
+      - "8081:8081"
+    environment:
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+
+  order-service:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: order-service-prod
+    container_name: cravedash-order
+    ports:
+      - "8082:8082"
+    environment:
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      RESTAURANT_SERVICE_URL: http://restaurant-service:8081
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      restaurant-service:
+        condition: service_started
+
+  payment-service:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: payment-service-prod
+    container_name: cravedash-payment
+    ports:
+      - "8083:8083"
+    environment:
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      ORDER_SERVICE_URL: http://order-service:8082
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      order-service:
+        condition: service_started
+
+  delivery-service:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: delivery-service-prod
+    container_name: cravedash-delivery
+    ports:
+      - "8085:8085"
+    environment:
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      ORDER_SERVICE_URL: http://order-service:8082
+      RESTAURANT_SERVICE_URL: http://restaurant-service:8081
+    depends_on:
+      discovery-server:
+        condition: service_healthy
+      order-service:
+        condition: service_started
+      restaurant-service:
+        condition: service_started
+
+  api-gateway:
+    build:
+      context: .
+      args:
+        SERVICE_DIR: api-gateway-cravedash-prod
+    container_name: cravedash-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_SERVER_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      discovery-server:
+        condition: service_healthy
